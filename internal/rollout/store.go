@@ -172,6 +172,7 @@ func (s *Store) QueryDevices(query Query) Page[Device] {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	filtered := make([]Device, 0)
+	total := countTenantDevices(s.devices, query.TenantID)
 	for _, device := range s.devices {
 		if device.TenantID != query.TenantID || query.Class != "" && device.Class != query.Class {
 			continue
@@ -179,7 +180,6 @@ func (s *Store) QueryDevices(query Query) Page[Device] {
 		filtered = append(filtered, device)
 	}
 	slices.SortFunc(filtered, func(left, right Device) int { return compareString(left.ID, right.ID) })
-	total := len(filtered)
 	start := min(max(query.Offset, 0), total)
 	limit := query.Limit
 	if limit <= 0 {
@@ -187,6 +187,16 @@ func (s *Store) QueryDevices(query Query) Page[Device] {
 	}
 	end := min(start+limit, total)
 	return Page[Device]{Items: CloneDevices(filtered[start:end]), Total: total}
+}
+
+func countTenantDevices(devices map[string]Device, tenantID string) int {
+	count := 0
+	for _, device := range devices {
+		if device.TenantID == tenantID {
+			count++
+		}
+	}
+	return count
 }
 
 func compareString(left, right string) int {
